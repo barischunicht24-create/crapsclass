@@ -1,0 +1,197 @@
+import streamlit as st
+import random
+
+# -----------------------------
+# Game Functions
+# -----------------------------
+
+def roll_dice():
+    return random.randint(1, 6) + random.randint(1, 6)
+
+def get_bet():
+    return random.choice(["Pass Line", "Don't Pass"]), random.choice([5, 10, 15])
+
+def reset_round():
+    st.session_state.point = None
+    st.session_state.roll = None
+    st.session_state.bet_type, st.session_state.amount = get_bet()
+    st.session_state.outcome = None
+    st.session_state.action = None
+    st.session_state.question_stage = 0
+    st.session_state.feedback = ""
+
+# -----------------------------
+# Initialize Session State
+# -----------------------------
+
+if "point" not in st.session_state:
+    reset_round()
+    st.session_state.score = 0
+    st.session_state.total = 0
+
+# -----------------------------
+# UI Header
+# -----------------------------
+
+st.title("🎲 Craps Dealer Training Simulator")
+st.subheader("Program 1 — Pass Line / Don't Pass")
+
+st.markdown("---")
+
+# -----------------------------
+# Game Setup Display
+# -----------------------------
+
+if st.session_state.point is None:
+    st.write("🆕 **New Shooter (Come-Out Roll)**")
+else:
+    st.write(f"🎯 **Point is {st.session_state.point}**")
+
+st.write(f"💰 Player places **${st.session_state.amount} on {st.session_state.bet_type}**")
+
+# -----------------------------
+# Roll Button
+# -----------------------------
+
+if st.button("🎲 Roll Dice"):
+
+    st.session_state.roll = roll_dice()
+    roll = st.session_state.roll
+
+    st.write(f"### 🎲 Dice Roll: {roll}")
+
+    bet_type = st.session_state.bet_type
+
+    # -----------------------------
+    # Game Logic
+    # -----------------------------
+
+    if st.session_state.point is None:
+
+        # COME-OUT
+        if bet_type == "Pass Line":
+            if roll in [7, 11]:
+                outcome = "Pass Line wins"
+                action = "Pay the Pass Line"
+            elif roll in [2, 3, 12]:
+                outcome = "Pass Line loses"
+                action = "Take the Pass Line"
+            else:
+                outcome = f"Point is established at {roll}"
+                action = f"Establish point at {roll}"
+                st.session_state.point = roll
+
+        else:  # Don't Pass
+            if roll in [2, 3]:
+                outcome = "Don't Pass wins"
+                action = "Pay the Don't Pass"
+            elif roll == 12:
+                outcome = "Push (no action)"
+                action = "Return bet"
+            elif roll in [7, 11]:
+                outcome = "Don't Pass loses"
+                action = "Take the Don't Pass"
+            else:
+                outcome = f"Point is established at {roll}"
+                action = f"Establish point at {roll}"
+                st.session_state.point = roll
+
+    else:
+        # POINT PHASE
+        if roll == st.session_state.point:
+            if bet_type == "Pass Line":
+                outcome = "Pass Line wins"
+                action = "Pay the Pass Line"
+            else:
+                outcome = "Don't Pass loses"
+                action = "Take the Don't Pass"
+            st.session_state.point = None
+
+        elif roll == 7:
+            if bet_type == "Pass Line":
+                outcome = "Pass Line loses"
+                action = "Take the Pass Line"
+            else:
+                outcome = "Don't Pass wins"
+                action = "Pay the Don't Pass"
+            st.session_state.point = None
+
+        else:
+            outcome = "No action"
+            action = "No action"
+
+    st.session_state.outcome = outcome
+    st.session_state.action = action
+    st.session_state.question_stage = 1
+
+# -----------------------------
+# Questions
+# -----------------------------
+
+if st.session_state.roll is not None:
+
+    roll = st.session_state.roll
+
+    st.markdown("---")
+    st.subheader("❓ Question 1: What is the outcome?")
+
+    q1_options = {
+        "A": "Pass Line wins",
+        "B": "Pass Line loses",
+        "C": "Don't Pass wins",
+        "D": "Don't Pass loses",
+        "E": "Push (no action)",
+        "F": f"Point is established at {roll}",
+        "G": "No action"
+    }
+
+    q1 = st.radio("Select answer:", list(q1_options.values()), key="q1")
+
+    if st.button("Submit Outcome Answer"):
+        if q1 == st.session_state.outcome:
+            st.success("✅ Correct!")
+            st.session_state.score += 1
+        else:
+            st.error(f"❌ Incorrect. Correct: {st.session_state.outcome}")
+
+        st.session_state.total += 1
+
+    st.markdown("---")
+    st.subheader("❓ Question 2: What should the dealer do?")
+
+    q2_options = {
+        "A": "Pay the Pass Line",
+        "B": "Take the Pass Line",
+        "C": "Pay the Don't Pass",
+        "D": "Take the Don't Pass",
+        "E": f"Establish point at {roll}",
+        "F": "Return bet",
+        "G": "No action"
+    }
+
+    q2 = st.radio("Select answer:", list(q2_options.values()), key="q2")
+
+    if st.button("Submit Dealer Action Answer"):
+        if q2 == st.session_state.action:
+            st.success("✅ Correct!")
+            st.session_state.score += 1
+        else:
+            st.error(f"❌ Incorrect. Correct: {st.session_state.action}")
+
+        st.session_state.total += 1
+
+# -----------------------------
+# Score Display
+# -----------------------------
+
+st.markdown("---")
+
+st.write(f"🏆 Score: **{st.session_state.score} / {st.session_state.total}**")
+
+# -----------------------------
+# Next Round
+# -----------------------------
+
+if st.button("➡️ Next Round"):
+    reset_round()
+    st.rerun()
